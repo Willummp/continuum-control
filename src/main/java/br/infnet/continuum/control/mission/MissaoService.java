@@ -13,6 +13,8 @@ import br.infnet.continuum.control.occurrence.HistoricoAnomaliaDoc;
 import br.infnet.continuum.control.occurrence.HistoricoRepository;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +31,7 @@ public class MissaoService {
                                @NotNull PrioridadeMissao prioridade) {}
     public record AutorizarReq(@NotBlank String responsavel, String observacao) {}
     public record ConcluirReq(@NotBlank String resultado, String resumo,
-                              String impactoObservado, String situacaoFinalAnomalia, String observacoes) {}
+                              String impactoObservado, SituacaoAnomalia situacaoFinalAnomalia, String observacoes) {}
 
     private final MissaoRepository missoes;
     private final AnomaliaRepository anomalias;
@@ -68,14 +70,15 @@ public class MissaoService {
         return salva;
     }
 
-    public List<Missao> listar(SituacaoMissao situacao, UUID anomaliaId) {
-        if (situacao != null) return missoes.findBySituacao(situacao);
-        if (anomaliaId != null) return missoes.findByAnomalia_Id(anomaliaId);
-        return missoes.findAll();
+    public Page<Missao> listar(SituacaoMissao situacao, UUID anomaliaId, UUID agenteId, Pageable pageable) {
+        if (agenteId != null) return missoes.findByAgentes_Id(agenteId, pageable);
+        if (situacao != null) return missoes.findBySituacao(situacao, pageable);
+        if (anomaliaId != null) return missoes.findByAnomalia_Id(anomaliaId, pageable);
+        return missoes.findAll(pageable);
     }
 
-    public List<Missao> emExecucao() {
-        return missoes.findBySituacao(SituacaoMissao.EM_EXECUCAO);
+    public Page<Missao> emExecucao(Pageable pageable) {
+        return missoes.findBySituacao(SituacaoMissao.EM_EXECUCAO, pageable);
     }
 
     public Missao buscar(UUID id) {
@@ -179,7 +182,7 @@ public class MissaoService {
                 req.impactoObservado(), req.situacaoFinalAnomalia(), req.observacoes()));
         if (req.situacaoFinalAnomalia() != null) {
             Anomalia an = m.getAnomalia();
-            an.setSituacao(SituacaoAnomalia.valueOf(req.situacaoFinalAnomalia()));
+            an.setSituacao(req.situacaoFinalAnomalia());
             anomalias.save(an);
         }
         liberarAgentes(m, false);
