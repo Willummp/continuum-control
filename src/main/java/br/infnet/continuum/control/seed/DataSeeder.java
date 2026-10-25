@@ -16,14 +16,12 @@ import br.infnet.continuum.control.mission.MissaoRepository;
 import br.infnet.continuum.control.mission.PrioridadeMissao;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 
 @Component
-@Profile({"dev", "docker", "test"})
 public class DataSeeder implements CommandLineRunner {
 
     private final boolean enabled;

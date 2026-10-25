@@ -84,4 +84,29 @@ class ApiContratoTest {
                         .content(mapper.writeValueAsString(Map.of("nome", "A", "codinome", "C-" + System.nanoTime(), "especialidade", "E"))))
                 .andExpect(status().isCreated());
     }
+
+    @Test
+    void jsonMalformadoRetorna400() throws Exception {
+        mvc.perform(post("/eventos")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{invalido"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void enumInvalidoRetorna400() throws Exception {
+        mvc.perform(post("/missoes")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigo\":\"X\",\"objetivo\":\"Y\",\"anomaliaId\":\"00000000-0000-0000-0000-000000000000\",\"prioridade\":\"INVALIDA\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void uuidInvalidoRetorna400() throws Exception {
+        mvc.perform(get("/agentes/nao-e-uuid")
+                        .header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isBadRequest());
+    }
 }

@@ -3,6 +3,7 @@ package br.infnet.continuum.control.anomaly;
 import br.infnet.continuum.control.occurrence.HistoricoAnomaliaDoc;
 import br.infnet.continuum.control.occurrence.HistoricoRepository;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -18,6 +19,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/anomalias")
 public class AnomaliaController {
+
+    public record SituacaoReq(@NotNull SituacaoAnomalia situacao) {}
+    public record RiscoReq(@NotNull RiscoAnomalia risco) {}
 
     private final AnomaliaService service;
     private final HistoricoRepository historico;
@@ -65,17 +69,15 @@ public class AnomaliaController {
 
     @PatchMapping("/{id}/situacao")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMINISTRADOR')")
-    public Anomalia situacao(@PathVariable UUID id, @RequestBody java.util.Map<String, String> body,
+    public Anomalia situacao(@PathVariable UUID id, @Valid @RequestBody SituacaoReq req,
                              Authentication auth) {
-        return service.mudarSituacao(id, SituacaoAnomalia.valueOf(body.get("situacao")),
-                auth != null ? auth.getName() : "sistema");
+        return service.mudarSituacao(id, req.situacao(), auth != null ? auth.getName() : "sistema");
     }
 
     @PatchMapping("/{id}/risco")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMINISTRADOR')")
-    public Anomalia risco(@PathVariable UUID id, @RequestBody java.util.Map<String, String> body,
+    public Anomalia risco(@PathVariable UUID id, @Valid @RequestBody RiscoReq req,
                           Authentication auth) {
-        return service.mudarRisco(id, RiscoAnomalia.valueOf(body.get("risco")),
-                auth != null ? auth.getName() : "sistema");
+        return service.mudarRisco(id, req.risco(), auth != null ? auth.getName() : "sistema");
     }
 }

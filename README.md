@@ -28,7 +28,7 @@ cp .env.example .env
 | MONGO_URI | mongodb://continuum:continuum@localhost:27017/continuum | Ocorrências/histórico |
 | JWT_SECRET / JWT_EXPIRATION | (trocar) / 86400000 | Auth |
 | STABILITY_TTL / STABILITY_PESO_* | 60 / 15,5,3,10,8 | Índice 0-100 |
-| SEED_ENABLED | true | Carga inicial dev |
+| SEED_ENABLED | true | Carga inicial (desligue em produção) |
 
 ## 3. Construir o artefato
 
@@ -43,7 +43,7 @@ ls target/continuum-control-*.jar
 ./mvnw test
 ```
 
-Exige Docker ativo (Testcontainers sobe Postgres/Mongo/Redis isolados). Suíte: `MissaoRegrasTest` (8), `ApiContratoTest` (4), `SecurityTest` (2), contexto (1).
+Exige Docker ativo (Testcontainers sobe Postgres/Mongo/Redis isolados). Suíte: `MissaoRegrasTest` (10), `ApiContratoTest` (7), `SecurityTest` (2), `MissionSecurityTest` (2), contexto (1) = 22.
 
 ## 5. Subir os contêineres
 
@@ -77,12 +77,14 @@ Swagger: `http://localhost:8080/swagger-ui.html`
 # criar evento + anomalia (OPERADOR+)
 # criar missão PLANEJADA
 # designar agente DISPONIVEL: POST /missoes/{id}/agentes {"agenteId":"..."}
-# autorizar se EMERGENCIA ou risco CRITICO: POST /missoes/{id}/autorizacoes
+# autorizar se EMERGENCIA ou risco CRITICO: POST /missoes/{id}/autorizacoes {"observacao":"..."}
 # iniciar: POST /missoes/{id}/iniciar (vira EM_EXECUCAO, agente EM_MISSAO, anomalia EM_CORRECAO)
 # intervir: POST /missoes/{id}/intervencoes (só EM_EXECUCAO)
 # ocorrência: POST /missoes/{id}/ocorrencias {"tipo":"DISTORSAO_TEMPORAL",...}
 # concluir: POST /missoes/{id}/concluir | falhar: POST /missoes/{id}/falhar
+# encerramento: GET /missoes/{id}/encerramento
 # histórico: GET /anomalias/{id}/historico
+# situação do agente: PATCH /agentes/{id}/situacao {"situacao":"SUSPENSO"}
 ```
 
 Regras: sem agente não inicia; EMERGENCIA/CRITICO exige AUTORIZADA; IRREVERSIVEL não recebe missão; falha não auto-resolve; agente com histórico não é removido.

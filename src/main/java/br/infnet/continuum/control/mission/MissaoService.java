@@ -7,6 +7,7 @@ import br.infnet.continuum.control.anomaly.Anomalia;
 import br.infnet.continuum.control.anomaly.AnomaliaRepository;
 import br.infnet.continuum.control.anomaly.RiscoAnomalia;
 import br.infnet.continuum.control.anomaly.SituacaoAnomalia;
+import br.infnet.continuum.control.common.cache.CacheInvalidator;
 import br.infnet.continuum.control.common.exception.BusinessException;
 import br.infnet.continuum.control.common.exception.ResourceNotFoundException;
 import br.infnet.continuum.control.occurrence.HistoricoAnomaliaDoc;
@@ -15,11 +16,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -29,7 +29,10 @@ public class MissaoService {
     public record CreateMissao(@NotBlank String codigo, @NotBlank String objetivo,
                                @NotNull UUID anomaliaId, String destinoTemporal,
                                @NotNull PrioridadeMissao prioridade) {}
-    public record AutorizarReq(@NotBlank String responsavel, String observacao) {}
+    public record AutorizarReq(String observacao) {}
+    public record DesignarReq(@NotNull UUID agenteId) {}
+    public record IntervirReq(@NotNull UUID agenteId, @NotBlank String acao, @NotBlank String justificativa,
+                              @NotNull ImpactoIntervencao impacto, String resultado) {}
     public record ConcluirReq(@NotBlank String resultado, String resumo,
                               String impactoObservado, SituacaoAnomalia situacaoFinalAnomalia, String observacoes) {}
 
@@ -39,13 +42,13 @@ public class MissaoService {
     private final AutorizacaoRepository autorizacoes;
     private final IntervencaoRepository intervencoes;
     private final EncerramentoRepository encerramentos;
-    private final HistoricoRepository historico;
-    private final StringRedisTemplate redis;
+    private final HistoricoRepository historico; // auditoria em Mongo, fora da transação JPA
+    private final CacheInvalidator cache;
 
     public MissaoService(MissaoRepository missoes, AnomaliaRepository anomalias, AgenteRepository agentes,
                          AutorizacaoRepository autorizacoes, IntervencaoRepository intervencoes,
                          EncerramentoRepository encerramentos, HistoricoRepository historico,
-                         StringRedisTemplate redis) {
+                         CacheInvalidator cache) {
         this.missoes = missoes;
         this.anomalias = anomalias;
         this.agentes = agentes;
@@ -53,7 +56,7 @@ public class MissaoService {
         this.intervencoes = intervencoes;
         this.encerramentos = encerramentos;
         this.historico = historico;
-        this.redis = redis;
+        this.cache = cache;
     }
 
     public Missao criar(CreateMissao req, String ator) {
@@ -66,7 +69,7 @@ public class MissaoService {
         Missao salva = missoes.save(m);
         historico.save(new HistoricoAnomaliaDoc(anomalia.getId().toString(), "MISSAO_CRIADA", ator,
                 Map.of("missaoId", salva.getId().toString(), "codigo", salva.getCodigo())));
-        invalidateCache();
+        cache.invalidate();
         return salva;
     }
 
@@ -85,8 +88,12 @@ public class MissaoService {
         return missoes.findById(id).orElseThrow(() -> new ResourceNotFoundException("Missão não encontrada"));
     }
 
-    @Transactional
     public Missao designarAgente(UUID missaoId, UUID agenteId) {
+        return designarAgente(missaoId, agenteId, "sistema");
+    }
+
+    @Transactional
+    public Missao designarAgente(UUID missaoId, UUID agenteId, String ator) {
         Missao m = buscar(missaoId);
         if (m.getSituacao() == SituacaoMissao.CONCLUIDA
                 || m.getSituacao() == SituacaoMissao.CANCELADA
@@ -105,7 +112,12 @@ public class MissaoService {
             throw new BusinessException("Agente já está em outra missão em execução");
         }
         m.getAgentes().add(a);
-        return missoes.save(m);
+        Missao salva = missoes.save(m);
+        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "AGENTE_DESIGNADO", ator,
+                Map.of("missaoId", m.getId().toString(), "agenteId", a.getId().toString(),
+                        "codinome", a.getCodinome())));
+        cache.invalidate();
+        return salva;
     }
 
     @Transactional
@@ -114,12 +126,12 @@ public class MissaoService {
         if (m.getSituacao() != SituacaoMissao.PLANEJADA) {
             throw new BusinessException("Somente missões planejadas podem ser autorizadas");
         }
-        autorizacoes.save(new Autorizacao(m, req.responsavel(), req.observacao()));
+        autorizacoes.save(new Autorizacao(m, ator, req.observacao()));
         m.setSituacao(SituacaoMissao.AUTORIZADA);
         Missao salva = missoes.save(m);
         historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "AUTORIZACAO", ator,
-                Map.of("missaoId", m.getId().toString(), "responsavel", req.responsavel())));
-        invalidateCache();
+                Map.of("missaoId", m.getId().toString(), "responsavel", ator)));
+        cache.invalidate();
         return salva;
     }
 
@@ -166,7 +178,7 @@ public class MissaoService {
         }
         historico.save(new HistoricoAnomaliaDoc(an.getId().toString(), "MISSAO_INICIADA", ator,
                 Map.of("missaoId", m.getId().toString())));
-        invalidateCache();
+        cache.invalidate();
         return m;
     }
 
@@ -186,9 +198,15 @@ public class MissaoService {
             anomalias.save(an);
         }
         liberarAgentes(m, false);
-        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "MISSAO_CONCLUIDA", ator,
-                Map.of("missaoId", m.getId().toString(), "resultado", req.resultado())));
-        invalidateCache();
+        Map<String, Object> detalhe = new HashMap<>();
+        detalhe.put("missaoId", m.getId().toString());
+        detalhe.put("resultado", req.resultado());
+        if (req.resumo() != null) detalhe.put("resumo", req.resumo());
+        if (req.impactoObservado() != null) detalhe.put("impactoObservado", req.impactoObservado());
+        if (req.situacaoFinalAnomalia() != null) detalhe.put("situacaoFinalAnomalia", req.situacaoFinalAnomalia().name());
+        if (req.observacoes() != null) detalhe.put("observacoes", req.observacoes());
+        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "MISSAO_CONCLUIDA", ator, detalhe));
+        cache.invalidate();
         return m;
     }
 
@@ -204,9 +222,14 @@ public class MissaoService {
                 req.impactoObservado(), null, req.observacoes()));
         // falha não auto-resolve a anomalia
         liberarAgentes(m, true);
-        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "MISSAO_FALHOU", ator,
-                Map.of("missaoId", m.getId().toString())));
-        invalidateCache();
+        Map<String, Object> detalhe = new HashMap<>();
+        detalhe.put("missaoId", m.getId().toString());
+        detalhe.put("resultado", req.resultado());
+        if (req.resumo() != null) detalhe.put("resumo", req.resumo());
+        if (req.impactoObservado() != null) detalhe.put("impactoObservado", req.impactoObservado());
+        if (req.observacoes() != null) detalhe.put("observacoes", req.observacoes());
+        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "MISSAO_FALHOU", ator, detalhe));
+        cache.invalidate();
         return m;
     }
 
@@ -223,7 +246,7 @@ public class MissaoService {
         liberarAgentes(m, false);
         historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "MISSAO_CANCELADA", ator,
                 Map.of("missaoId", m.getId().toString())));
-        invalidateCache();
+        cache.invalidate();
         return m;
     }
 
@@ -253,14 +276,8 @@ public class MissaoService {
         Intervencao interv = intervencoes.save(new Intervencao(m, a, acao, justificativa, impacto, resultado));
         historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "INTERVENCAO", ator,
                 Map.of("missaoId", m.getId().toString(), "impacto", impacto.name())));
-        invalidateCache();
+        cache.invalidate();
         return interv;
     }
 
-    private void invalidateCache() {
-        try {
-            redis.delete("stability:index");
-            redis.delete("ops:overview");
-        } catch (Exception ignored) {}
-    }
 }

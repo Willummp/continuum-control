@@ -1,5 +1,6 @@
 package br.infnet.continuum.control.anomaly;
 
+import br.infnet.continuum.control.common.cache.CacheInvalidator;
 import br.infnet.continuum.control.common.exception.BusinessException;
 import br.infnet.continuum.control.common.exception.ResourceNotFoundException;
 import br.infnet.continuum.control.event.EventoHistorico;
@@ -25,11 +26,14 @@ public class AnomaliaService {
     private final AnomaliaRepository anomalias;
     private final EventoRepository eventos;
     private final HistoricoRepository historico;
+    private final CacheInvalidator cache;
 
-    public AnomaliaService(AnomaliaRepository anomalias, EventoRepository eventos, HistoricoRepository historico) {
+    public AnomaliaService(AnomaliaRepository anomalias, EventoRepository eventos,
+                           HistoricoRepository historico, CacheInvalidator cache) {
         this.anomalias = anomalias;
         this.eventos = eventos;
         this.historico = historico;
+        this.cache = cache;
     }
 
     public Anomalia criar(CreateAnomalia req, String ator) {
@@ -41,6 +45,7 @@ public class AnomaliaService {
         Anomalia salva = anomalias.save(a);
         historico.save(new HistoricoAnomaliaDoc(salva.getId().toString(), "ANOMALIA_DETECTADA", ator,
                 Map.of("risco", salva.getRisco().name(), "eventoId", evento.getId().toString())));
+        cache.invalidate();
         return salva;
     }
 
@@ -71,6 +76,7 @@ public class AnomaliaService {
         Anomalia salva = anomalias.save(a);
         historico.save(new HistoricoAnomaliaDoc(id.toString(), "MUDANCA_SITUACAO", ator,
                 Map.of("nova", nova.name())));
+        cache.invalidate();
         return salva;
     }
 
@@ -83,6 +89,7 @@ public class AnomaliaService {
         Anomalia salva = anomalias.save(a);
         historico.save(new HistoricoAnomaliaDoc(id.toString(), "MUDANCA_RISCO", ator,
                 Map.of("novo", novo.name())));
+        cache.invalidate();
         return salva;
     }
 }

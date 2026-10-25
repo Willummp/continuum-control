@@ -50,6 +50,12 @@ public class AgenteController {
         return service.atualizar(id, req);
     }
 
+    @PatchMapping("/{id}/situacao")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','SUPERVISOR')")
+    public Agente situacao(@PathVariable UUID id, @Valid @RequestBody AgenteService.AlterarSituacaoReq req) {
+        return service.alterarSituacao(id, req.situacao());
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<Void> remover(@PathVariable UUID id) {

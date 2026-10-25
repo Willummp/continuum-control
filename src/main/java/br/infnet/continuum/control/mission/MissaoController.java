@@ -1,5 +1,6 @@
 package br.infnet.continuum.control.mission;
 
+import br.infnet.continuum.control.common.exception.ResourceNotFoundException;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,7 +12,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -20,10 +20,13 @@ public class MissaoController {
 
     private final MissaoService service;
     private final IntervencaoRepository intervencoes;
+    private final EncerramentoRepository encerramentos;
 
-    public MissaoController(MissaoService service, IntervencaoRepository intervencoes) {
+    public MissaoController(MissaoService service, IntervencaoRepository intervencoes,
+                            EncerramentoRepository encerramentos) {
         this.service = service;
         this.intervencoes = intervencoes;
+        this.encerramentos = encerramentos;
     }
 
     @GetMapping
@@ -53,13 +56,15 @@ public class MissaoController {
 
     @PostMapping("/{id}/agentes")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMINISTRADOR')")
-    public Missao designar(@PathVariable UUID id, @RequestBody Map<String, String> body) {
-        return service.designarAgente(id, UUID.fromString(body.get("agenteId")));
+    public Missao designar(@PathVariable UUID id, @Valid @RequestBody MissaoService.DesignarReq req,
+                           Authentication auth) {
+        return service.designarAgente(id, req.agenteId(), auth != null ? auth.getName() : "sistema");
     }
 
     @PostMapping("/{id}/autorizacoes")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMINISTRADOR')")
-    public Missao autorizar(@PathVariable UUID id, @RequestBody MissaoService.AutorizarReq req, Authentication auth) {
+    public Missao autorizar(@PathVariable UUID id, @Valid @RequestBody MissaoService.AutorizarReq req,
+                            Authentication auth) {
         return service.autorizar(id, req, auth != null ? auth.getName() : "sistema");
     }
 
@@ -71,13 +76,15 @@ public class MissaoController {
 
     @PostMapping("/{id}/concluir")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMINISTRADOR')")
-    public Missao concluir(@PathVariable UUID id, @RequestBody MissaoService.ConcluirReq req, Authentication auth) {
+    public Missao concluir(@PathVariable UUID id, @Valid @RequestBody MissaoService.ConcluirReq req,
+                           Authentication auth) {
         return service.concluir(id, req, auth != null ? auth.getName() : "sistema");
     }
 
     @PostMapping("/{id}/falhar")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMINISTRADOR')")
-    public Missao falhar(@PathVariable UUID id, @RequestBody MissaoService.ConcluirReq req, Authentication auth) {
+    public Missao falhar(@PathVariable UUID id, @Valid @RequestBody MissaoService.ConcluirReq req,
+                         Authentication auth) {
         return service.falhar(id, req, auth != null ? auth.getName() : "sistema");
     }
 
@@ -90,14 +97,10 @@ public class MissaoController {
     @PostMapping("/{id}/intervencoes")
     @PreAuthorize("@missionSecurity.canWrite(#id)")
     public ResponseEntity<Intervencao> intervir(@PathVariable UUID id,
-                                                @RequestBody Map<String, String> body,
+                                                @Valid @RequestBody MissaoService.IntervirReq req,
                                                 Authentication auth) {
-        Intervencao interv = service.intervir(id,
-                UUID.fromString(body.get("agenteId")),
-                body.get("acao"), body.get("justificativa"),
-                ImpactoIntervencao.valueOf(body.get("impacto")),
-                body.get("resultado"),
-                auth != null ? auth.getName() : "sistema");
+        Intervencao interv = service.intervir(id, req.agenteId(), req.acao(), req.justificativa(),
+                req.impacto(), req.resultado(), auth != null ? auth.getName() : "sistema");
         return ResponseEntity.status(HttpStatus.CREATED).body(interv);
     }
 
@@ -105,5 +108,12 @@ public class MissaoController {
     public List<Intervencao> intervencoes(@PathVariable UUID id) {
         service.buscar(id);
         return intervencoes.findByMissao_Id(id);
+    }
+
+    @GetMapping("/{id}/encerramento")
+    public Encerramento encerramento(@PathVariable UUID id) {
+        service.buscar(id);
+        return encerramentos.findByMissao_Id(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Encerramento não encontrado"));
     }
 }

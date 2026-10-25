@@ -3,6 +3,7 @@ package br.infnet.continuum.control.mission;
 import br.infnet.continuum.control.TestcontainersConfiguration;
 import br.infnet.continuum.control.agent.Agente;
 import br.infnet.continuum.control.agent.AgenteRepository;
+import br.infnet.continuum.control.agent.AgenteService;
 import br.infnet.continuum.control.agent.SituacaoAgente;
 import br.infnet.continuum.control.anomaly.Anomalia;
 import br.infnet.continuum.control.anomaly.AnomaliaRepository;
@@ -28,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MissaoRegrasTest {
 
     @Autowired MissaoService missoes;
+    @Autowired AgenteService agenteService;
     @Autowired MissaoRepository missaoRepo;
     @Autowired AgenteRepository agentes;
     @Autowired EventoRepository eventos;
@@ -70,7 +72,7 @@ class MissaoRegrasTest {
         Missao m = missoes.criar(new MissaoService.CreateMissao("C2", "obj", an.getId(), "2000", PrioridadeMissao.EMERGENCIA), "teste");
         missoes.designarAgente(m.getId(), agente.getId());
         assertThrows(BusinessException.class, () -> missoes.iniciar(m.getId(), "teste"));
-        missoes.autorizar(m.getId(), new MissaoService.AutorizarReq("sup", "ok"), "teste");
+        missoes.autorizar(m.getId(), new MissaoService.AutorizarReq("ok"), "teste");
         Missao iniciada = missoes.iniciar(m.getId(), "teste");
         assertEquals(SituacaoMissao.EM_EXECUCAO, iniciada.getSituacao());
     }
@@ -132,5 +134,30 @@ class MissaoRegrasTest {
         missoes.designarAgente(m.getId(), agente.getId());
         assertThrows(BusinessException.class, () -> missoes.intervir(m.getId(), agente.getId(),
                 "acao", "just", ImpactoIntervencao.MINIMO, "res", "teste"));
+    }
+
+    @Test
+    void concluirRegistraEncerramento() {
+        Anomalia an = anomalias.save(new Anomalia(evento, "div", RiscoAnomalia.BAIXO));
+        an.setSituacao(SituacaoAnomalia.CONFIRMADA);
+        anomalias.save(an);
+        Missao m = missoes.criar(new MissaoService.CreateMissao("C9", "obj", an.getId(), "2000", PrioridadeMissao.NORMAL), "teste");
+        missoes.designarAgente(m.getId(), agente.getId());
+        missoes.iniciar(m.getId(), "teste");
+        missoes.concluir(m.getId(), new MissaoService.ConcluirReq(
+                "sucesso", "resumo", "impacto", SituacaoAnomalia.ESTABILIZADA, "obs"), "teste");
+        assertEquals(SituacaoMissao.CONCLUIDA, missaoRepo.findById(m.getId()).orElseThrow().getSituacao());
+        assertTrue(encerramentos.findByMissao_Id(m.getId()).isPresent());
+        assertEquals(SituacaoAnomalia.ESTABILIZADA, anomalias.findById(an.getId()).orElseThrow().getSituacao());
+    }
+
+    @Test
+    void agenteEmMissaoNaoMudaSituacao() {
+        Anomalia an = anomalias.save(new Anomalia(evento, "div", RiscoAnomalia.BAIXO));
+        Missao m = missoes.criar(new MissaoService.CreateMissao("C10", "obj", an.getId(), "2000", PrioridadeMissao.NORMAL), "teste");
+        missoes.designarAgente(m.getId(), agente.getId());
+        missoes.iniciar(m.getId(), "teste");
+        assertThrows(BusinessException.class,
+                () -> agenteService.alterarSituacao(agente.getId(), SituacaoAgente.SUSPENSO));
     }
 }
