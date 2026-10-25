@@ -106,3 +106,25 @@ Perfis: OPERADOR (cadastra evento/anomalia), AGENTE (intervém só na própria m
 ## 10. Commits
 
 Conventional Commits + escopos do projeto. Ver `.gitmessage`.
+
+## 11. Frontend
+
+O frontend fica em `frontend/` e usa apenas HTML, CSS e JavaScript puro (ES Modules), sem build e sem dependências de npm.
+
+```bash
+# com o backend já rodando em http://localhost:8080
+cd frontend
+node server.js
+```
+
+Abra `http://localhost:5500`. O endereço da API é configurável no ícone de engrenagem (ou em **Configurar API** na tela de login).
+
+Recursos:
+
+- Dashboard com índice de estabilidade e visão operacional.
+- Telas de agentes, eventos, anomalias, missões, ocorrências e estabilidade.
+- Fluxo completo de missão: designar, autorizar, iniciar, intervir, registrar ocorrência, concluir, falhar e cancelar.
+- **Inspetor de requisições**: toda chamada à API abre um painel com método, caminho, status, corpo da requisição e resposta. O ícone de relógio na barra superior abre o histórico das últimas 100 requisições.
+- Senhas e tokens são mascarados no inspetor/histórico.
+
+O backend permite CORS via `common/config/CorsConfig.java` e `SecurityConfig.java`. Mais detalhes em `frontend/README.md`.
