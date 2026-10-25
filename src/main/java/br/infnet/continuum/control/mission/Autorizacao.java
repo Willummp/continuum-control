@@ -1,5 +1,6 @@
 package br.infnet.continuum.control.mission;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -11,6 +12,7 @@ public class Autorizacao {
     @Id
     private UUID id;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "missao_id", nullable = false, foreignKey = @ForeignKey(name = "fk_autorizacoes_missao"))
     private Missao missao;

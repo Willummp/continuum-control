@@ -1,6 +1,7 @@
 package br.infnet.continuum.control.mission;
 
 import br.infnet.continuum.control.anomaly.SituacaoAnomalia;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -12,6 +13,7 @@ public class Encerramento {
     @Id
     private UUID id;
 
+    @JsonIgnore
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "missao_id", nullable = false, unique = true, foreignKey = @ForeignKey(name = "fk_encerramentos_missao"))
     private Missao missao;
