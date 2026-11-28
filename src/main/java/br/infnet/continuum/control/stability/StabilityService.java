@@ -1,14 +1,14 @@
 package br.infnet.continuum.control.stability;
 
-import br.infnet.continuum.control.agent.AgenteRepository;
-import br.infnet.continuum.control.agent.SituacaoAgente;
-import br.infnet.continuum.control.anomaly.AnomaliaRepository;
-import br.infnet.continuum.control.anomaly.RiscoAnomalia;
-import br.infnet.continuum.control.anomaly.SituacaoAnomalia;
-import br.infnet.continuum.control.mission.IntervencaoRepository;
-import br.infnet.continuum.control.mission.ImpactoIntervencao;
-import br.infnet.continuum.control.mission.MissaoRepository;
-import br.infnet.continuum.control.mission.SituacaoMissao;
+import br.infnet.continuum.control.agent.repository.AgenteRepository;
+import br.infnet.continuum.control.agent.domain.SituacaoAgente;
+import br.infnet.continuum.control.anomaly.repository.AnomaliaRepository;
+import br.infnet.continuum.control.anomaly.domain.RiscoAnomalia;
+import br.infnet.continuum.control.anomaly.domain.SituacaoAnomalia;
+import br.infnet.continuum.control.mission.domain.ImpactoIntervencao;
+import br.infnet.continuum.control.mission.domain.SituacaoMissao;
+import br.infnet.continuum.control.mission.repository.IntervencaoRepository;
+import br.infnet.continuum.control.mission.repository.MissaoRepository;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -35,14 +35,14 @@ public class StabilityService {
     private final int pesoSevera;
 
     public StabilityService(AnomaliaRepository anomalias, MissaoRepository missoes,
-                            AgenteRepository agentes, IntervencaoRepository intervencoes,
-                            StringRedisTemplate redis, ObjectMapper mapper,
-                            @Value("${continuum.stability.ttl-seconds:60}") long ttlSeconds,
-                            @Value("${continuum.stability.peso-critica:15}") int pesoCritica,
-                            @Value("${continuum.stability.peso-ativa:5}") int pesoAtiva,
-                            @Value("${continuum.stability.peso-execucao:3}") int pesoExecucao,
-                            @Value("${continuum.stability.peso-falha-7d:10}") int pesoFalha,
-                            @Value("${continuum.stability.peso-severa-7d:8}") int pesoSevera) {
+            AgenteRepository agentes, IntervencaoRepository intervencoes,
+            StringRedisTemplate redis, ObjectMapper mapper,
+            @Value("${continuum.stability.ttl-seconds:60}") long ttlSeconds,
+            @Value("${continuum.stability.peso-critica:15}") int pesoCritica,
+            @Value("${continuum.stability.peso-ativa:5}") int pesoAtiva,
+            @Value("${continuum.stability.peso-execucao:3}") int pesoExecucao,
+            @Value("${continuum.stability.peso-falha-7d:10}") int pesoFalha,
+            @Value("${continuum.stability.peso-severa-7d:8}") int pesoSevera) {
         this.anomalias = anomalias;
         this.missoes = missoes;
         this.agentes = agentes;
@@ -63,14 +63,16 @@ public class StabilityService {
             if (cached != null) {
                 return mapper.readValue(cached, Map.class);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         long disponiveis = agentes.findBySituacao(SituacaoAgente.DISPONIVEL).size();
         long emMissao = agentes.findBySituacao(SituacaoAgente.EM_MISSAO).size();
         long execucao = missoes.findBySituacao(SituacaoMissao.EM_EXECUCAO).size();
         long ativas = anomalias.findAtivas().size();
         long criticas = anomalias.findByRisco(RiscoAnomalia.CRITICO).stream()
                 .filter(a -> a.getSituacao() != SituacaoAnomalia.ESTABILIZADA
-                        && a.getSituacao() != SituacaoAnomalia.IRREVERSIVEL).count();
+                        && a.getSituacao() != SituacaoAnomalia.IRREVERSIVEL)
+                .count();
         Map<String, Object> out = Map.of(
                 "agentesDisponiveis", disponiveis,
                 "agentesEmMissao", emMissao,
@@ -80,7 +82,8 @@ public class StabilityService {
         try {
             redis.opsForValue().set("ops:overview", mapper.writeValueAsString(out),
                     Duration.ofSeconds(ttlSeconds));
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         return out;
     }
 
@@ -90,11 +93,13 @@ public class StabilityService {
             if (cached != null) {
                 return mapper.readValue(cached, Map.class);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         long ativas = anomalias.findAtivas().size();
         long criticas = anomalias.findByRisco(RiscoAnomalia.CRITICO).stream()
                 .filter(a -> a.getSituacao() != SituacaoAnomalia.ESTABILIZADA
-                        && a.getSituacao() != SituacaoAnomalia.IRREVERSIVEL).count();
+                        && a.getSituacao() != SituacaoAnomalia.IRREVERSIVEL)
+                .count();
         long execucao = missoes.findBySituacao(SituacaoMissao.EM_EXECUCAO).size();
         long falhou = missoes.findBySituacao(SituacaoMissao.FALHOU).size();
         long severas = intervencoes.findAll().stream()
@@ -117,7 +122,8 @@ public class StabilityService {
         try {
             redis.opsForValue().set("stability:index", mapper.writeValueAsString(out),
                     Duration.ofSeconds(ttlSeconds));
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         return out;
     }
 }

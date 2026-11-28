@@ -1,8 +1,8 @@
 package br.infnet.continuum.control;
 
-import br.infnet.continuum.control.auth.Perfil;
-import br.infnet.continuum.control.auth.Usuario;
-import br.infnet.continuum.control.auth.UsuarioRepository;
+import br.infnet.continuum.control.auth.domain.Perfil;
+import br.infnet.continuum.control.auth.domain.Usuario;
+import br.infnet.continuum.control.auth.repository.UsuarioRepository;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

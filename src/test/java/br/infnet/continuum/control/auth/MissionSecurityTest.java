@@ -1,16 +1,25 @@
 package br.infnet.continuum.control.auth;
 
 import br.infnet.continuum.control.TestcontainersConfiguration;
-import br.infnet.continuum.control.agent.Agente;
-import br.infnet.continuum.control.agent.AgenteRepository;
-import br.infnet.continuum.control.anomaly.Anomalia;
-import br.infnet.continuum.control.anomaly.AnomaliaRepository;
-import br.infnet.continuum.control.anomaly.RiscoAnomalia;
-import br.infnet.continuum.control.event.EventoHistorico;
-import br.infnet.continuum.control.event.EventoRepository;
-import br.infnet.continuum.control.event.ImportanciaEvento;
-import br.infnet.continuum.control.mission.MissaoRepository;
-import br.infnet.continuum.control.mission.PrioridadeMissao;
+import br.infnet.continuum.control.agent.domain.Agente;
+import br.infnet.continuum.control.auth.domain.Perfil;
+import br.infnet.continuum.control.auth.domain.Usuario;
+import br.infnet.continuum.control.auth.repository.UsuarioRepository;
+import br.infnet.continuum.control.auth.service.MissionSecurity;
+import br.infnet.continuum.control.agent.repository.AgenteRepository;
+import br.infnet.continuum.control.anomaly.domain.Anomalia;
+import br.infnet.continuum.control.anomaly.repository.AnomaliaRepository;
+import br.infnet.continuum.control.anomaly.domain.RiscoAnomalia;
+import br.infnet.continuum.control.event.domain.EventoHistorico;
+import br.infnet.continuum.control.event.repository.EventoRepository;
+import br.infnet.continuum.control.event.domain.ImportanciaEvento;
+import br.infnet.continuum.control.mission.domain.PrioridadeMissao;
+import br.infnet.continuum.control.mission.dto.MissaoRequests;
+import br.infnet.continuum.control.mission.repository.AutorizacaoRepository;
+import br.infnet.continuum.control.mission.repository.EncerramentoRepository;
+import br.infnet.continuum.control.mission.repository.IntervencaoRepository;
+import br.infnet.continuum.control.mission.repository.MissaoRepository;
+import br.infnet.continuum.control.mission.service.MissaoService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest
 class MissionSecurityTest {
 
-    @Autowired br.infnet.continuum.control.mission.MissaoService missoes;
+    @Autowired MissaoService missoes;
     @Autowired MissionSecurity security;
     @Autowired AgenteRepository agentes;
     @Autowired EventoRepository eventos;
@@ -43,9 +52,9 @@ class MissionSecurityTest {
     @Autowired UsuarioRepository usuarios;
     @Autowired PasswordEncoder encoder;
     @Autowired JdbcTemplate jdbc;
-    @Autowired br.infnet.continuum.control.mission.EncerramentoRepository encerramentos;
-    @Autowired br.infnet.continuum.control.mission.IntervencaoRepository intervencoes;
-    @Autowired br.infnet.continuum.control.mission.AutorizacaoRepository autorizacoes;
+    @Autowired EncerramentoRepository encerramentos;
+    @Autowired IntervencaoRepository intervencoes;
+    @Autowired AutorizacaoRepository autorizacoes;
 
     Agente a1;
     Agente a2;
@@ -83,8 +92,8 @@ class MissionSecurityTest {
                 LocalDate.of(2001, 1, 1), "L", ImportanciaEvento.BAIXA));
         var an1 = anomalias.save(new Anomalia(evento, "d1", RiscoAnomalia.BAIXO));
         var an2 = anomalias.save(new Anomalia(evento, "d2", RiscoAnomalia.BAIXO));
-        var m1 = missoes.criar(new br.infnet.continuum.control.mission.MissaoService.CreateMissao("SEC-1", "o", an1.getId(), "2001", PrioridadeMissao.NORMAL), "t");
-        var m2 = missoes.criar(new br.infnet.continuum.control.mission.MissaoService.CreateMissao("SEC-2", "o", an2.getId(), "2001", PrioridadeMissao.NORMAL), "t");
+        var m1 = missoes.criar(new MissaoRequests.CreateMissao("SEC-1", "o", an1.getId(), "2001", PrioridadeMissao.NORMAL), "t");
+        var m2 = missoes.criar(new MissaoRequests.CreateMissao("SEC-2", "o", an2.getId(), "2001", PrioridadeMissao.NORMAL), "t");
         missoes.designarAgente(m1.getId(), a1.getId());
         missoes.designarAgente(m2.getId(), a2.getId());
         authAs("sec-agente", "AGENTE");
@@ -97,7 +106,7 @@ class MissionSecurityTest {
         var evento = eventos.save(new EventoHistorico("E", "D",
                 LocalDate.of(2001, 1, 1), "L", ImportanciaEvento.BAIXA));
         var an = anomalias.save(new Anomalia(evento, "d", RiscoAnomalia.BAIXO));
-        var m = missoes.criar(new br.infnet.continuum.control.mission.MissaoService.CreateMissao("SEC-3", "o", an.getId(), "2001", PrioridadeMissao.NORMAL), "t");
+        var m = missoes.criar(new MissaoRequests.CreateMissao("SEC-3", "o", an.getId(), "2001", PrioridadeMissao.NORMAL), "t");
         authAs("qualquer", "SUPERVISOR");
         assertTrue(security.canWrite(m.getId()));
     }
