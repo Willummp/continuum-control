@@ -174,6 +174,7 @@ let panelOpen = false;
 let historyOpen = false;
 let activeTab = 'request';
 let lastActiveId = null;
+let expandedHistoryId = null;
 
 export function initRequestUI() {
   subscribe(() => {
@@ -203,6 +204,7 @@ export function initRequestUI() {
       renderHistoryDrawer();
     } else if (action === 'clear-history') {
       clearHistory();
+      expandedHistoryId = null;
       historyOpen = true;
       renderHistoryDrawer();
     } else if (action === 'tab-request') {
@@ -214,11 +216,10 @@ export function initRequestUI() {
     } else if (action === 'history-entry') {
       const entry = getEntries().find((item) => item.id === el.dataset.id);
       if (entry) {
+        expandedHistoryId = expandedHistoryId === entry.id ? null : entry.id;
         setActive(entry);
         panelOpen = true;
-        historyOpen = false;
         activeTab = 'request';
-        renderRequestPanel();
         renderHistoryDrawer();
       }
     } else if (action === 'copy-request' || action === 'copy-response') {
@@ -226,6 +227,10 @@ export function initRequestUI() {
       if (!entry) return;
       const text = formatJson(action === 'copy-request' ? entry.requestBody : entry.response);
       copyText(text);
+    } else if (action === 'copy-history-request' || action === 'copy-history-response') {
+      const entry = getEntries().find((item) => item.id === el.dataset.id);
+      if (!entry) return;
+      copyText(formatJson(action === 'copy-history-request' ? entry.requestBody : entry.response));
     }
   });
 
@@ -306,18 +311,25 @@ function renderHistoryDrawer() {
 
   const entries = getEntries();
   const list = entries.length
-    ? entries.map((entry) => `
-        <button class="history-item ${getActive()?.id === entry.id ? 'active' : ''}" type="button" data-request-action="history-entry" data-id="${escapeHtml(entry.id)}">
-          <div class="history-item-top">
-            ${methodBadge(entry.method)}
-            <span class="history-item-path" title="${escapeHtml(entry.path)}">${escapeHtml(entry.path)}</span>
-            ${statusBadge(entry)}
-          </div>
-          <div class="history-item-meta">
-            <span>${escapeHtml(formatDate(entry.at))}</span>
-            ${entry.duration !== null ? `<span>· ${escapeHtml(entry.duration)} ms</span>` : ''}
-          </div>
-        </button>`).join('')
+    ? entries.map((entry) => {
+        const expanded = expandedHistoryId === entry.id;
+        return `
+          <div class="history-entry">
+            <button class="history-item ${getActive()?.id === entry.id ? 'active' : ''} ${expanded ? 'expanded' : ''}" type="button" data-request-action="history-entry" data-id="${escapeHtml(entry.id)}" aria-expanded="${expanded}">
+              <div class="history-item-top">
+                ${methodBadge(entry.method)}
+                <span class="history-item-path" title="${escapeHtml(entry.path)}">${escapeHtml(entry.path)}</span>
+                ${statusBadge(entry)}
+              </div>
+              <div class="history-item-meta">
+                <span>${escapeHtml(formatDate(entry.at))}</span>
+                ${entry.duration !== null ? `<span>· ${escapeHtml(entry.duration)} ms</span>` : ''}
+                <span class="history-expand">${icon('chevronRight', 12)}</span>
+              </div>
+            </button>
+            ${expanded ? historyDetailsHtml(entry) : ''}
+          </div>`;
+      }).join('')
     : `<div class="history-empty">${icon('clock', 34)}<div>Nenhuma requisição registrada ainda.</div><div style="margin-top:4px;font-size:11px">Interaja com a API para começar.</div></div>`;
 
   root.innerHTML = `
@@ -337,12 +349,41 @@ function renderHistoryDrawer() {
     </aside>`;
 }
 
+function historyDetailsHtml(entry) {
+  const request = entry.requestBody === null || entry.requestBody === undefined
+    ? '<div class="code-empty">Sem corpo de requisição.</div>'
+    : `<pre class="code-block">${escapeHtml(formatJson(entry.requestBody))}</pre>`;
+  const response = entry.pending
+    ? '<div class="code-empty"><span class="spinner"></span> Aguardando resposta...</div>'
+    : entry.response === null || entry.response === undefined
+      ? '<div class="code-empty">Sem corpo de resposta.</div>'
+      : `<pre class="code-block">${escapeHtml(formatJson(entry.response))}</pre>`;
+
+  return `
+    <div class="history-details">
+      <div class="history-detail">
+        <div class="history-detail-head">
+          <span>Requisição</span>
+          <button class="copy-btn" type="button" data-request-action="copy-history-request" data-id="${escapeHtml(entry.id)}">${icon('copy', 12)} copiar</button>
+        </div>
+        ${request}
+      </div>
+      <div class="history-detail">
+        <div class="history-detail-head">
+          <span>Resposta</span>
+          <button class="copy-btn" type="button" data-request-action="copy-history-response" data-id="${escapeHtml(entry.id)}">${icon('copy', 12)} copiar</button>
+        </div>
+        ${response}
+      </div>
+    </div>`;
+}
+
 function updateHistoryBadge() {
-  const badgeEl = document.getElementById('history-badge');
-  if (!badgeEl) return;
   const count = getEntries().length;
-  badgeEl.textContent = count > 99 ? '99+' : String(count);
-  badgeEl.classList.toggle('hidden', count === 0);
+  document.querySelectorAll('.history-badge').forEach((badgeEl) => {
+    badgeEl.textContent = count > 99 ? '99+' : String(count);
+    badgeEl.classList.toggle('hidden', count === 0);
+  });
 }
 
 function copyText(text) {

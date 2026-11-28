@@ -1,4 +1,4 @@
-import { api, getApiBase, setApiBase, setTokenProvider, setUnauthorizedHandler, subscribe, getActive } from './api.js';
+import { api, getApiBase, setApiBase, setTokenProvider, setUnauthorizedHandler, subscribe, getActive, getEntries } from './api.js';
 import {
   icon, escapeHtml, badge, formatDate, formatDateOnly, formatJson,
   openModal, confirmDialog, toast, initRequestUI
@@ -268,7 +268,7 @@ function renderTopbar() {
       <div class="topbar-right">
         <button class="icon-btn" type="button" data-request-action="open-history" title="Histórico de requisições">
           ${icon('clock', 18)}
-          <span id="history-badge" class="badge-count hidden">0</span>
+          <span id="history-badge" class="badge-count history-badge hidden">0</span>
         </button>
         <button class="icon-btn" type="button" data-action="open-settings" title="Configurações">${icon('settings', 18)}</button>
         <div class="user-chip">
@@ -303,6 +303,11 @@ function renderSidebar() {
           </button>`).join('')}
       </div>
       <div class="sidebar-footer">
+        <button class="sidebar-request-btn" type="button" data-request-action="open-history" title="Ver últimas requisições">
+          ${icon('clock', 15)}
+          <span>Últimas requisições</span>
+          <span class="nav-count history-badge ${getEntries().length === 0 ? 'hidden' : ''}">${getEntries().length > 99 ? '99+' : getEntries().length}</span>
+        </button>
         <span>Continuum Authority</span>
         <span class="version">v0.0.1 · ${escapeHtml(getApiBase())}</span>
       </div>

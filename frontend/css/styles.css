@@ -204,6 +204,14 @@ a { color: var(--accent); }
 .nav-count { margin-left: auto; font-size: 10px; color: var(--muted-2); background: rgba(148, 163, 184, 0.08); border-radius: 999px; padding: 2px 7px; }
 .sidebar-footer { margin-top: auto; padding: 14px 12px 4px; color: var(--muted-2); font-size: 11px; display: grid; gap: 6px; }
 .sidebar-footer .version { color: var(--muted); font-family: var(--mono); font-size: 10px; }
+.sidebar-request-btn {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  border: 1px solid var(--border); background: rgba(148, 163, 184, 0.04);
+  color: var(--muted); border-radius: 10px; padding: 9px 10px; font-size: 11px;
+  text-align: left; transition: 0.18s ease;
+}
+.sidebar-request-btn:hover { color: var(--text); border-color: var(--border-strong); background: rgba(148, 163, 184, 0.08); }
+.sidebar-request-btn .nav-count { margin-left: auto; }
 #sidebar-backdrop { display: none; }
 
 #main { margin-left: 248px; padding: 98px 30px 52px; min-height: 100vh; }
@@ -383,6 +391,14 @@ a { color: var(--accent); }
 .history-item-top { display: flex; align-items: center; gap: 8px; }
 .history-item-path { font-family: var(--mono); font-size: 10.5px; color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-item-meta { display: flex; align-items: center; gap: 8px; color: var(--muted-2); font-size: 10px; }
+.history-entry { display: grid; }
+.history-item.expanded { border-radius: 12px 12px 0 0; border-bottom-color: transparent; }
+.history-expand { margin-left: auto; display: inline-flex; transition: transform 0.18s ease; }
+.history-item.expanded .history-expand { transform: rotate(90deg); }
+.history-details { border: 1px solid var(--border); border-top: 0; border-radius: 0 0 12px 12px; background: rgba(6, 10, 18, 0.5); padding: 12px; display: grid; gap: 12px; }
+.history-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: var(--muted-2); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
+.history-details .code-block { max-height: 180px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: rgba(2, 6, 12, 0.45); }
+.history-details .code-empty { border: 1px dashed var(--border); border-radius: 8px; }
 .history-empty { padding: 46px 20px; text-align: center; color: var(--muted-2); font-size: 12px; }
 .history-empty svg { color: var(--muted-2); margin-bottom: 10px; }
 
