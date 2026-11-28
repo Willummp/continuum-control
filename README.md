@@ -4,13 +4,13 @@ Sistema de Gestão e Controle da Integridade Temporal — Continuum Authority.
 
 ## 1. Serviços necessários
 
-| Serviço | Versão | Papel |
-|---|---|---|
-| PostgreSQL | 16 | Relacional: agentes, eventos, anomalias, missões, autorizações, intervenções, encerramentos, usuários |
-| Redis | 7 | Chave-valor: cache `ops:overview`, `stability:index` (TTL) + `jwt:blacklist:*` |
-| MongoDB | 7 | Documentos: `ocorrencias` (schema variável) + `historico_anomalia` (append-only) |
-| Java + Maven | 21 / 3.8+ | Build e execução |
-| Docker + Compose | 29 / v5 | Testes (Testcontainers) e deploy |
+| Serviço         | Versão   | Papel                                                                                                       |
+| ---------------- | --------- | ----------------------------------------------------------------------------------------------------------- |
+| PostgreSQL       | 16        | Relacional: agentes, eventos, anomalias, missões, autorizações, intervenções, encerramentos, usuários |
+| Redis            | 7         | Chave-valor: cache `ops:overview`, `stability:index` (TTL) + `jwt:blacklist:*`                        |
+| MongoDB          | 7         | Documentos: `ocorrencias` (schema variável) + `historico_anomalia` (append-only)                       |
+| Java + Maven     | 21 / 3.8+ | Build e execução                                                                                          |
+| Docker + Compose | 29 / v5   | Testes (Testcontainers) e deploy                                                                            |
 
 ## 2. Configuração sem recompilar
 
@@ -20,15 +20,15 @@ cp .env.example .env
 
 `src/main/resources/application.yml` lê tudo via `${VAR:default}`:
 
-| Var | Default | Uso |
-|---|---|---|
-| PORT | 8080 | Porta HTTP |
-| DB_URL / DB_USER / DB_PASS | jdbc:postgresql://localhost:5432/continuum | JPA/Flyway |
-| REDIS_HOST / REDIS_PORT | localhost / 6379 | Cache + blacklist |
-| MONGO_URI | mongodb://continuum:continuum@localhost:27017/continuum | Ocorrências/histórico |
-| JWT_SECRET / JWT_EXPIRATION | (trocar) / 86400000 | Auth |
-| STABILITY_TTL / STABILITY_PESO_* | 60 / 15,5,3,10,8 | Índice 0-100 |
-| SEED_ENABLED | true | Carga inicial (desligue em produção) |
+| Var                              | Default                                                 | Uso                                    |
+| -------------------------------- | ------------------------------------------------------- | -------------------------------------- |
+| PORT                             | 8080                                                    | Porta HTTP                             |
+| DB_URL / DB_USER / DB_PASS       | jdbc:postgresql://localhost:5432/continuum              | JPA/Flyway                             |
+| REDIS_HOST / REDIS_PORT          | localhost / 6379                                        | Cache + blacklist                      |
+| MONGO_URI                        | mongodb://continuum:continuum@localhost:27017/continuum | Ocorrências/histórico                |
+| JWT_SECRET / JWT_EXPIRATION      | (trocar) / 86400000                                     | Auth                                   |
+| STABILITY_TTL / STABILITY_PESO_* | 60 / 15,5,3,10,8                                        | Índice 0-100                          |
+| SEED_ENABLED                     | true                                                    | Carga inicial (desligue em produção) |
 
 ## 3. Construir o artefato
 
@@ -71,6 +71,13 @@ curl localhost:8080/anomalias/ativas -H "Authorization: Bearer $TOKEN"
 
 Swagger: `http://localhost:8080/swagger-ui.html`
 
+Listagens paginadas (`page`, `size`, `sort`, padrão 20 itens):
+
+```bash
+curl "localhost:8080/agentes?page=0&size=10&sort=codinome,asc" -H "Authorization: Bearer $TOKEN"
+curl "localhost:8080/missoes?agenteId=<uuid>&size=5" -H "Authorization: Bearer $TOKEN"
+```
+
 ## 7. Fluxo de domínio
 
 ```bash
@@ -97,11 +104,11 @@ Perfis: OPERADOR (cadastra evento/anomalia), AGENTE (intervém só na própria m
 
 ## 9. Persistência
 
-| Banco | Guarda | Por que não no mesmo banco |
-|---|---|---|
-| PostgreSQL | Domínio relacional + `@Transactional` em iniciar/encerrar | Exige FK e atomicidade multi-tabela |
-| Redis | Cache com TTL + blacklist com expiração | Recalcular estabilidade a cada GET seria caro; K-V com TTL é o modelo certo |
-| MongoDB | Ocorrências polimórficas + histórico imutável | Tipos com campos distintos (distorção vs evidência); EAV no relacional piora |
+| Banco      | Guarda                                                       | Por que não no mesmo banco                                                     |
+| ---------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| PostgreSQL | Domínio relacional + `@Transactional` em iniciar/encerrar | Exige FK e atomicidade multi-tabela                                             |
+| Redis      | Cache com TTL + blacklist com expiração                    | Recalcular estabilidade a cada GET seria caro; K-V com TTL é o modelo certo    |
+| MongoDB    | Ocorrências polimórficas + histórico imutável            | Tipos com campos distintos (distorção vs evidência); EAV no relacional piora |
 
 ## 10. Commits
 
