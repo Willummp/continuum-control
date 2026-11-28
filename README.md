@@ -112,12 +112,21 @@ Conventional Commits + escopos do projeto. Ver `.gitmessage`.
 O frontend fica em `frontend/` e usa apenas HTML, CSS e JavaScript puro (ES Modules), sem build e sem dependências de npm.
 
 ```bash
-# com o backend já rodando em http://localhost:8080
+# sobe API + frontend
+docker compose up --build -d
+```
+
+- API: `http://localhost:8080`
+- Frontend: `http://localhost:5500`
+
+Para rodar o frontend separado:
+
+```bash
 cd frontend
 node server.js
 ```
 
-Abra `http://localhost:5500`. O endereço da API é configurável no ícone de engrenagem (ou em **Configurar API** na tela de login).
+O endereço da API é configurável no ícone de engrenagem (ou em **Configurar API** na tela de login).
 
 Recursos:
 

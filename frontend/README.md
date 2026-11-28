@@ -4,13 +4,21 @@ Frontend em HTML, CSS e JavaScript puro (ES Modules), sem build e sem dependênc
 
 ## Como rodar
 
+### Opção 1: tudo pelo Docker Compose (recomendado)
+
+```bash
+docker compose up --build -d
+```
+
+Isso sobe a API (`http://localhost:8080`) e o frontend (`http://localhost:5500`).
+
+### Opção 2: backend no Docker e frontend local
+
 1. Suba o backend:
 
    ```bash
    docker compose up --build -d
    ```
-
-   A API fica em `http://localhost:8080`.
 
 2. Em outro terminal, suba o frontend:
 
