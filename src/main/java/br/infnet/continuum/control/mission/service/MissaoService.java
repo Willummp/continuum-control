@@ -23,6 +23,7 @@ import br.infnet.continuum.control.mission.repository.EncerramentoRepository;
 import br.infnet.continuum.control.mission.repository.IntervencaoRepository;
 import br.infnet.continuum.control.mission.repository.MissaoRepository;
 import br.infnet.continuum.control.occurrence.domain.HistoricoAnomaliaDoc;
+import br.infnet.continuum.control.occurrence.domain.TipoEvento;
 import br.infnet.continuum.control.occurrence.repository.HistoricoRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -68,7 +69,7 @@ public class MissaoService {
         }
         Missao m = new Missao(req.codigo(), req.objetivo(), anomalia, req.destinoTemporal(), req.prioridade());
         Missao salva = missoes.save(m);
-        historico.save(new HistoricoAnomaliaDoc(anomalia.getId().toString(), "MISSAO_CRIADA", ator,
+        historico.save(new HistoricoAnomaliaDoc(anomalia.getId().toString(), TipoEvento.MISSAO_CRIADA, ator,
                 Map.of("missaoId", salva.getId().toString(), "codigo", salva.getCodigo())));
         cache.invalidate();
         return salva;
@@ -117,7 +118,7 @@ public class MissaoService {
         }
         m.getAgentes().add(a);
         Missao salva = missoes.save(m);
-        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "AGENTE_DESIGNADO", ator,
+        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), TipoEvento.AGENTE_DESIGNADO, ator,
                 Map.of("missaoId", m.getId().toString(), "agenteId", a.getId().toString(),
                         "codinome", a.getCodinome())));
         cache.invalidate();
@@ -133,7 +134,7 @@ public class MissaoService {
         autorizacoes.save(new Autorizacao(m, ator, req.observacao()));
         m.setSituacao(SituacaoMissao.AUTORIZADA);
         Missao salva = missoes.save(m);
-        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "AUTORIZACAO", ator,
+        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), TipoEvento.AUTORIZACAO, ator,
                 Map.of("missaoId", m.getId().toString(), "responsavel", ator)));
         cache.invalidate();
         return salva;
@@ -180,7 +181,7 @@ public class MissaoService {
             an.setSituacao(SituacaoAnomalia.EM_CORRECAO);
             anomalias.save(an);
         }
-        historico.save(new HistoricoAnomaliaDoc(an.getId().toString(), "MISSAO_INICIADA", ator,
+        historico.save(new HistoricoAnomaliaDoc(an.getId().toString(), TipoEvento.MISSAO_INICIADA, ator,
                 Map.of("missaoId", m.getId().toString())));
         cache.invalidate();
         return m;
@@ -213,7 +214,7 @@ public class MissaoService {
             detalhe.put("situacaoFinalAnomalia", req.situacaoFinalAnomalia().name());
         if (req.observacoes() != null)
             detalhe.put("observacoes", req.observacoes());
-        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "MISSAO_CONCLUIDA", ator, detalhe));
+        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), TipoEvento.MISSAO_CONCLUIDA, ator, detalhe));
         cache.invalidate();
         return m;
     }
@@ -239,7 +240,7 @@ public class MissaoService {
             detalhe.put("impactoObservado", req.impactoObservado());
         if (req.observacoes() != null)
             detalhe.put("observacoes", req.observacoes());
-        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "MISSAO_FALHOU", ator, detalhe));
+        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), TipoEvento.MISSAO_FALHOU, ator, detalhe));
         cache.invalidate();
         return m;
     }
@@ -255,7 +256,7 @@ public class MissaoService {
         m.setSituacao(SituacaoMissao.CANCELADA);
         missoes.save(m);
         liberarAgentes(m, false);
-        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "MISSAO_CANCELADA", ator,
+        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), TipoEvento.MISSAO_CANCELADA, ator,
                 Map.of("missaoId", m.getId().toString())));
         cache.invalidate();
         return m;
@@ -285,7 +286,7 @@ public class MissaoService {
             throw new BusinessException("Agente não participa desta missão");
         }
         Intervencao interv = intervencoes.save(new Intervencao(m, a, acao, justificativa, impacto, resultado));
-        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), "INTERVENCAO", ator,
+        historico.save(new HistoricoAnomaliaDoc(m.getAnomalia().getId().toString(), TipoEvento.INTERVENCAO, ator,
                 Map.of("missaoId", m.getId().toString(), "impacto", impacto.name())));
         cache.invalidate();
         return interv;

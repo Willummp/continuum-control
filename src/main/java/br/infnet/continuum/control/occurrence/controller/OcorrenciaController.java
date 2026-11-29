@@ -1,6 +1,7 @@
 package br.infnet.continuum.control.occurrence.controller;
 
 import br.infnet.continuum.control.occurrence.domain.OcorrenciaDoc;
+import br.infnet.continuum.control.occurrence.domain.TipoOcorrencia;
 import br.infnet.continuum.control.occurrence.dto.OcorrenciaReq;
 import br.infnet.continuum.control.occurrence.service.OcorrenciaService;
 import jakarta.validation.Valid;
@@ -25,7 +26,7 @@ public class OcorrenciaController {
 
     @GetMapping
     public List<OcorrenciaDoc> listar(@PathVariable UUID missaoId,
-                                      @RequestParam(required = false) String tipo) {
+                                      @RequestParam(required = false) TipoOcorrencia tipo) {
         return service.listar(missaoId, tipo);
     }
 

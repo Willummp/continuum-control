@@ -9,7 +9,7 @@ public sealed interface OcorrenciaDados permits OcorrenciaDados.DistorcaoTempora
 
     record DistorcaoTemporal(double intensidade, String duracao, Map<String, Object> brutos) implements OcorrenciaDados {}
 
-    record EvidenciaTemporal(String objeto, String periodoEstimado, String confiabilidade,
+    record EvidenciaTemporal(String objeto, String periodoEstimado, Confiabilidade confiabilidade,
                              Map<String, Object> brutos) implements OcorrenciaDados {}
 
     record Generica(Map<String, Object> brutos) implements OcorrenciaDados {}

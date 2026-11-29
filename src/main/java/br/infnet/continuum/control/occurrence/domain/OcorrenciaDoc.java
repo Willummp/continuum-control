@@ -12,7 +12,7 @@ public class OcorrenciaDoc {
     @Id
     private String id;
     private String missaoId;
-    private String tipo;
+    private TipoOcorrencia tipo;
     private Instant registradaEm;
     private String registradaPor;
     private String descricao;
@@ -20,7 +20,7 @@ public class OcorrenciaDoc {
 
     public OcorrenciaDoc() {}
 
-    public OcorrenciaDoc(String missaoId, String tipo, String registradaPor, String descricao, Map<String, Object> dados) {
+    public OcorrenciaDoc(String missaoId, TipoOcorrencia tipo, String registradaPor, String descricao, Map<String, Object> dados) {
         this.missaoId = missaoId;
         this.tipo = tipo;
         this.registradaEm = Instant.now();
@@ -31,7 +31,7 @@ public class OcorrenciaDoc {
 
     public String getId() { return id; }
     public String getMissaoId() { return missaoId; }
-    public String getTipo() { return tipo; }
+    public TipoOcorrencia getTipo() { return tipo; }
     public Instant getRegistradaEm() { return registradaEm; }
     public String getRegistradaPor() { return registradaPor; }
     public String getDescricao() { return descricao; }

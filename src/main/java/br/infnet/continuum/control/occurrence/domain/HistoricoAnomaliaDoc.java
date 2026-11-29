@@ -13,13 +13,13 @@ public class HistoricoAnomaliaDoc {
     private String id;
     private String anomaliaId;
     private Instant instante;
-    private String tipoEvento;
+    private TipoEvento tipoEvento;
     private String ator;
     private Map<String, Object> detalhe;
 
     public HistoricoAnomaliaDoc() {}
 
-    public HistoricoAnomaliaDoc(String anomaliaId, String tipoEvento, String ator, Map<String, Object> detalhe) {
+    public HistoricoAnomaliaDoc(String anomaliaId, TipoEvento tipoEvento, String ator, Map<String, Object> detalhe) {
         this.anomaliaId = anomaliaId;
         this.instante = Instant.now();
         this.tipoEvento = tipoEvento;
@@ -30,7 +30,7 @@ public class HistoricoAnomaliaDoc {
     public String getId() { return id; }
     public String getAnomaliaId() { return anomaliaId; }
     public Instant getInstante() { return instante; }
-    public String getTipoEvento() { return tipoEvento; }
+    public TipoEvento getTipoEvento() { return tipoEvento; }
     public String getAtor() { return ator; }
     public Map<String, Object> getDetalhe() { return detalhe; }
 }
