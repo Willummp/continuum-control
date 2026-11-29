@@ -1,7 +1,7 @@
 import { api, getApiBase, setApiBase, setTokenProvider, setUnauthorizedHandler, subscribe, getActive, getEntries } from './api.js';
 import {
   icon, escapeHtml, badge, formatDate, formatDateOnly, formatJson,
-  openModal, confirmDialog, toast, initRequestUI
+  openModal, closeModal, confirmDialog, toast, initRequestUI
 } from './ui.js';
 
 const TOKEN_KEY = 'cc_token';
@@ -72,10 +72,20 @@ const PRIORIDADES_MISSAO = ['BAIXA', 'NORMAL', 'ALTA', 'EMERGENCIA'];
 const SITUACOES_MISSAO = ['PLANEJADA', 'AUTORIZADA', 'EM_EXECUCAO', 'CONCLUIDA', 'CANCELADA', 'FALHOU'];
 const IMPACTOS_INTERVENCAO = ['MINIMO', 'CONTROLADO', 'SIGNIFICATIVO', 'SEVERO'];
 
+const DEMO_PASSWORD = 'continuum123';
+const DEMO_ACCOUNTS = [
+  { username: 'admin', perfil: 'ADMINISTRADOR', nome: 'Iris Chen', codinome: 'CRONOS-03' },
+  { username: 'supervisor', perfil: 'SUPERVISOR' },
+  { username: 'operador', perfil: 'OPERADOR' },
+  { username: 'agente1', perfil: 'AGENTE', nome: 'Elena Voss', codinome: 'CRONOS-01' },
+  { username: 'agente2', perfil: 'AGENTE', nome: 'Marcus Reed', codinome: 'CRONOS-02' }
+];
+
 setTokenProvider(() => state.token);
 setUnauthorizedHandler(() => {
+  if (!state.token) return;
   clearSession();
-  toast('Sua sessão expirou. Faça login novamente.', 'warning', 'Sessão encerrada');
+  toast('Token inválido, expirado ou revogado. Faça login novamente.', 'warning', 'Sessão encerrada');
   render();
 });
 
@@ -103,6 +113,13 @@ document.addEventListener('click', async (event) => {
     const password = document.getElementById('login-password');
     if (username) username.value = demo.dataset.demo;
     if (password) password.value = 'continuum123';
+    return;
+  }
+
+  const switchUserEl = event.target.closest('[data-switch-user]');
+  if (switchUserEl) {
+    event.preventDefault();
+    await switchUser(switchUserEl.dataset.switchUser);
     return;
   }
 
@@ -182,18 +199,22 @@ async function login(form) {
 
   try {
     const data = await api('POST', '/auth/login', { username, password });
-    state.token = data.token;
-    state.username = data.username;
-    state.profile = data.perfil;
-    localStorage.setItem(TOKEN_KEY, state.token);
-    localStorage.setItem(USER_KEY, state.username);
-    localStorage.setItem(PROFILE_KEY, state.profile);
+    applySession(data);
     state.view = 'dashboard';
     render();
     toast(`Bem-vindo, ${state.username}.`, 'success', 'Login realizado');
   } catch (err) {
     if (errorEl) errorEl.textContent = err.message || 'Não foi possível entrar.';
   }
+}
+
+function applySession(data) {
+  state.token = data.token;
+  state.username = data.username;
+  state.profile = data.perfil;
+  localStorage.setItem(TOKEN_KEY, state.token);
+  localStorage.setItem(USER_KEY, state.username);
+  localStorage.setItem(PROFILE_KEY, state.profile);
 }
 
 async function logout() {
@@ -205,6 +226,127 @@ async function logout() {
   clearSession();
   render();
   toast('Sessão encerrada.', 'info');
+}
+
+/* ---------------- Sessão / token ---------------- */
+
+function decodeJwt(token) {
+  try {
+    const part = String(token || '').split('.')[1];
+    if (!part) return null;
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const json = decodeURIComponent(
+      atob(padded).split('').map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, '0')}`).join('')
+    );
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
+function tokenExpiry(payload) {
+  if (!payload || !payload.exp) return null;
+  const date = new Date(payload.exp * 1000);
+  return { date, expired: date.getTime() <= Date.now() };
+}
+
+function tokenSectionHtml() {
+  const payload = decodeJwt(state.token);
+  const expiry = tokenExpiry(payload);
+  const badge = expiry
+    ? (expiry.expired
+        ? '<span class="badge badge-danger">expirado</span>'
+        : '<span class="badge badge-success">válido</span>')
+    : '';
+  const when = expiry ? `<span>expira em ${escapeHtml(formatDate(expiry.date.toISOString()))}</span>` : '';
+  return `
+    <details class="token-details">
+      <summary>Token da sessão</summary>
+      <pre class="code-block token-block">${escapeHtml(state.token)}</pre>
+      <div class="token-meta">
+        <span>${escapeHtml(payload?.sub || state.username)} · ${escapeHtml(profileLabel(payload?.perfil || state.profile))}</span>
+        ${when}
+        ${badge}
+        <button type="button" class="copy-btn" data-action="copy-token">${icon('copy', 12)} copiar</button>
+      </div>
+    </details>`;
+}
+
+async function copyToken() {
+  try {
+    await navigator.clipboard.writeText(state.token);
+    toast('Token copiado.', 'success');
+  } catch {
+    toast('Não foi possível copiar o token.', 'danger');
+  }
+}
+
+function openTokenLogin() {
+  openModal({
+    title: 'Entrar com token',
+    subtitle: 'Cole um JWT emitido por /auth/login',
+    submitLabel: 'Entrar',
+    body: `
+      <div class="field">
+        <label for="f-token">Token JWT</label>
+        <textarea id="f-token" name="token" rows="4" placeholder="eyJhbGciOi..."></textarea>
+        <span class="hint mt-16">Se o token estiver inválido, expirado ou revogado (ex.: após logout), o backend responde 401 e a sessão é encerrada.</span>
+      </div>`,
+    onSubmit: async (fd) => {
+      const token = String(fd.get('token') || '').trim();
+      if (!token) throw new Error('Informe o token.');
+      const payload = decodeJwt(token);
+      if (!payload || !payload.sub) throw new Error('Token inválido: não foi possível ler o payload.');
+      applySession({ token, username: payload.sub, perfil: payload.perfil || '' });
+      state.view = 'dashboard';
+      render();
+      toast('Sessão iniciada a partir do token.', 'success', 'Token aplicado');
+    }
+  });
+}
+
+function openProfileSwitcher() {
+  const rows = DEMO_ACCOUNTS.map((acc) => {
+    const active = acc.username === state.username;
+    const agent = acc.nome
+      ? `${escapeHtml(acc.nome)}${acc.codinome ? ` (${escapeHtml(acc.codinome)})` : ''} · `
+      : '';
+    return `
+      <button type="button" class="profile-option ${active ? 'active' : ''}" data-switch-user="${escapeHtml(acc.username)}" ${active ? 'disabled' : ''}>
+        <span class="avatar">${escapeHtml(initials(acc.nome || acc.username))}</span>
+        <span class="profile-option-meta">
+          <strong>${escapeHtml(acc.username)}</strong>
+          <span class="profile-option-sub">${agent}<span class="profile-option-role">${escapeHtml(profileLabel(acc.perfil))}</span></span>
+        </span>
+        ${active ? '<span class="badge badge-info">atual</span>' : `<span class="profile-option-go">${icon('chevronRight', 16)}</span>`}
+      </button>`;
+  }).join('');
+  openModal({
+    title: 'Trocar perfil',
+    subtitle: 'Entrar como outra conta de demonstração',
+    body: `<div class="profile-options">${rows}</div>${state.token ? tokenSectionHtml() : ''}
+      <button class="btn btn-ghost" type="button" data-action="token-login" style="width:100%;margin-top:12px">${icon('lock', 15)} Entrar com token</button>
+      <p class="hint" style="margin-top:12px">Senha de demonstração: <span class="mono">continuum123</span>.</p>`
+  });
+}
+
+async function switchUser(username) {
+  const account = DEMO_ACCOUNTS.find((acc) => acc.username === username);
+  if (!account || username === state.username) {
+    closeModal();
+    return;
+  }
+  try {
+    const data = await api('POST', '/auth/login', { username, password: DEMO_PASSWORD });
+    applySession(data);
+    closeModal();
+    state.view = 'dashboard';
+    render();
+    toast(`Agora você é ${data.username} (${profileLabel(data.perfil)}).`, 'success', 'Perfil alterado');
+  } catch (err) {
+    toast(err.message || 'Não foi possível trocar de perfil.', 'danger');
+  }
 }
 
 /* ---------------- Render shell ---------------- */
@@ -254,6 +396,7 @@ function renderLogin() {
           <button class="btn btn-primary" type="submit" style="width:100%;padding:12px">${icon('lock', 16)} Entrar</button>
           <div class="login-error" id="login-error"></div>
         </form>
+        <button class="btn btn-ghost" type="button" data-action="token-login" style="width:100%;margin-top:10px">${icon('lock', 15)} Entrar com token</button>
         <div class="demo-users">
           <div class="demo-users-label">Contas de demonstração</div>
           <div class="demo-chips">
@@ -292,10 +435,10 @@ function renderTopbar() {
           <span id="history-badge" class="badge-count history-badge hidden">0</span>
         </button>
         <button class="icon-btn" type="button" data-action="open-settings" title="Configurações">${icon('settings', 18)}</button>
-        <div class="user-chip">
-          <div class="avatar">${escapeHtml(initial)}</div>
-          <div class="user-meta"><strong>${escapeHtml(state.username)}</strong><small>${escapeHtml(profileLabel(state.profile))}</small></div>
-        </div>
+        <button class="user-chip" type="button" data-action="switch-profile" title="Trocar perfil">
+          <span class="avatar">${escapeHtml(initial)}</span>
+          <span class="user-meta"><strong>${escapeHtml(state.username)}</strong><small>${escapeHtml(profileLabel(state.profile))}</small></span>
+        </button>
         <button class="icon-btn" type="button" data-action="logout" title="Sair">${icon('logout', 18)}</button>
       </div>
     </div>`;
@@ -1038,6 +1181,12 @@ async function handleAction(action, el) {
       document.body.classList.toggle('sidebar-open');
     } else if (action === 'logout') {
       await logout();
+    } else if (action === 'switch-profile') {
+      openProfileSwitcher();
+    } else if (action === 'copy-token') {
+      await copyToken();
+    } else if (action === 'token-login') {
+      openTokenLogin();
     } else if (action === 'open-settings') {
       openSettings();
     } else if (action === 'new-agent') {
@@ -1991,6 +2140,10 @@ function missionTone(situacao) {
 function typeLabel(tipo) {
   const found = OCCURRENCE_TYPES.find(([value]) => value === tipo);
   return found ? found[1] : tipo;
+}
+
+function eventoLabel(tipo) {
+  return TIPO_EVENTO[tipo] || tipo;
 }
 
 function updateCurrentTable() {
