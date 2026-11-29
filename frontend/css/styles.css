@@ -161,6 +161,7 @@ a { color: var(--accent); }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-2); box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.08); }
 .status-dot.online { background: var(--success); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14); }
 .status-dot.offline { background: var(--danger); box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.14); }
+.status-dot.warning { background: var(--warning); box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.14); }
 .icon-btn {
   position: relative;
   width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
@@ -423,6 +424,10 @@ a { color: var(--accent); }
 .kv-row:last-child { border-bottom: 0; }
 .kv-key { color: var(--muted-2); }
 .kv-value { color: var(--text); text-align: right; }
+.mission-map { width: 100%; height: 220px; border: 1px solid var(--border); border-radius: 12px; display: block; }
+.mission-map-caption { margin-top: 6px; font-size: 11px; color: var(--muted-2); }
+.mission-map-caption a { color: var(--accent); }
+.mission-map-note { border: 1px dashed var(--border); border-radius: 12px; padding: 14px; color: var(--muted); font-size: 12px; }
 .timeline { display: grid; gap: 0; }
 .timeline-item { display: grid; grid-template-columns: 22px 1fr; gap: 10px; position: relative; padding-bottom: 16px; }
 .timeline-item:not(:last-child)::before { content: ""; position: absolute; left: 6px; top: 18px; bottom: 0; width: 1px; background: var(--border); }

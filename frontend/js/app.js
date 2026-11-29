@@ -14,6 +14,7 @@ const state = {
   profile: localStorage.getItem(PROFILE_KEY) || '',
   view: 'dashboard',
   apiOnline: null,
+  health: null,
   cache: { agents: null, events: null, anomalies: null, missions: null, dashboard: null, stability: null, occurrences: null },
   counts: { agents: null, events: null, anomalies: null, missions: null },
   filters: {
@@ -24,6 +25,8 @@ const state = {
   },
   occurrenceMissionId: ''
 };
+
+let healthTimer = null;
 
 const FILTER_KEYS = {
   'agent-search': 'agentSearch',
@@ -45,6 +48,21 @@ const OCCURRENCE_TYPES = [
   ['ENCONTRO_INESPERADO', 'Encontro inesperado'],
   ['INCIDENTE_OPERACIONAL', 'Incidente operacional']
 ];
+
+const TIPO_EVENTO = {
+  ANOMALIA_DETECTADA: 'Anomalia detectada',
+  MUDANCA_SITUACAO: 'Mudança de situação',
+  MUDANCA_RISCO: 'Mudança de risco',
+  MISSAO_CRIADA: 'Missão criada',
+  AGENTE_DESIGNADO: 'Agente designado',
+  AUTORIZACAO: 'Autorização',
+  MISSAO_INICIADA: 'Missão iniciada',
+  MISSAO_CONCLUIDA: 'Missão concluída',
+  MISSAO_FALHOU: 'Missão falhou',
+  MISSAO_CANCELADA: 'Missão cancelada',
+  INTERVENCAO: 'Intervenção',
+  OCORRENCIA: 'Ocorrência'
+};
 
 const SITUACOES_AGENTE = ['DISPONIVEL', 'EM_MISSAO', 'SUSPENSO', 'INATIVO'];
 const SITUACOES_ANOMALIA = ['DETECTADA', 'EM_ANALISE', 'CONFIRMADA', 'EM_CORRECAO', 'ESTABILIZADA', 'IRREVERSIVEL'];
@@ -147,6 +165,8 @@ function clearSession() {
   state.username = '';
   state.profile = '';
   state.apiOnline = null;
+  state.health = null;
+  stopHealthPolling();
   state.cache = { agents: null, events: null, anomalies: null, missions: null, dashboard: null, stability: null, occurrences: null };
   state.counts = { agents: null, events: null, anomalies: null, missions: null };
   localStorage.removeItem(TOKEN_KEY);
@@ -200,6 +220,7 @@ function render() {
   renderTopbar();
   renderSidebar();
   renderMain();
+  startHealthPolling();
 }
 
 function renderLogin() {
@@ -260,9 +281,9 @@ function renderTopbar() {
           <span class="logo-mark">${icon('activity', 20)}</span>
           <span class="logo-text"><strong>CONTINUUM</strong><small>Control</small></span>
         </a>
-        <span class="api-pill" id="api-status">
-          <span class="status-dot ${state.apiOnline === false ? 'offline' : 'online'}"></span>
-          ${escapeHtml(getApiBase().replace(/^https?:\/\//, ''))}
+        <span class="api-pill" id="api-status" title="${escapeHtml(getApiBase())}">
+          <span class="status-dot"></span>
+          <span id="api-status-label">Verificando…</span>
         </span>
       </div>
       <div class="topbar-right">
@@ -318,7 +339,47 @@ function updateApiStatus() {
   const pill = document.getElementById('api-status');
   if (!pill) return;
   const dot = pill.querySelector('.status-dot');
-  if (dot) dot.className = `status-dot ${state.apiOnline === false ? 'offline' : 'online'}`;
+  const label = document.getElementById('api-status-label');
+  const health = state.health;
+  let tone = 'online';
+  let text = 'API operacional';
+  if (health === 'OFFLINE') {
+    tone = 'offline';
+    text = 'API offline';
+  } else if (health && health !== 'UP') {
+    tone = 'warning';
+    text = 'API degradada';
+  } else if (!health) {
+    tone = state.apiOnline === false ? 'offline' : 'online';
+    text = state.apiOnline === false ? 'API offline' : 'Verificando…';
+  }
+  if (dot) dot.className = `status-dot ${tone}`;
+  if (label) label.textContent = text;
+  pill.title = `${text} · ${getApiBase()}`;
+}
+
+async function refreshHealth() {
+  try {
+    const res = await fetch(`${getApiBase()}/actuator/health`, { headers: { Accept: 'application/json' } });
+    const data = await res.json().catch(() => null);
+    const status = data?.status;
+    state.health = status || (res.ok ? 'UP' : 'DOWN');
+  } catch {
+    state.health = 'OFFLINE';
+  }
+  updateApiStatus();
+}
+
+function startHealthPolling() {
+  refreshHealth();
+  if (healthTimer) return;
+  healthTimer = setInterval(refreshHealth, 30000);
+}
+
+function stopHealthPolling() {
+  if (!healthTimer) return;
+  clearInterval(healthTimer);
+  healthTimer = null;
 }
 
 function navigate(view) {
@@ -842,22 +903,20 @@ function missionActionButtons(m) {
   const buttons = [
     `<button class="icon-action" type="button" data-action="mission-details" data-id="${escapeHtml(m.id)}" title="Detalhes">${icon('eye', 15)}</button>`
   ];
-  if (canManageMissions()) {
-    if (m.situacao === 'PLANEJADA') {
-      buttons.push(`<button class="icon-action" type="button" data-action="authorize" data-id="${escapeHtml(m.id)}" title="Autorizar">${icon('shield', 15)}</button>`);
-      buttons.push(`<button class="icon-action" type="button" data-action="designate" data-id="${escapeHtml(m.id)}" title="Designar agente">${icon('users', 15)}</button>`);
-    }
-    if (m.situacao === 'PLANEJADA' || m.situacao === 'AUTORIZADA') {
-      buttons.push(`<button class="icon-action success" type="button" data-action="start-mission" data-id="${escapeHtml(m.id)}" title="Iniciar">${icon('play', 15)}</button>`);
-      buttons.push(`<button class="icon-action danger" type="button" data-action="cancel-mission" data-id="${escapeHtml(m.id)}" title="Cancelar">${icon('x', 15)}</button>`);
-    }
-    if (m.situacao === 'EM_EXECUCAO') {
-      buttons.push(`<button class="icon-action" type="button" data-action="intervene" data-id="${escapeHtml(m.id)}" title="Intervir">${icon('zap', 15)}</button>`);
-      buttons.push(`<button class="icon-action" type="button" data-action="occurrence" data-id="${escapeHtml(m.id)}" title="Ocorrência">${icon('file', 15)}</button>`);
-      buttons.push(`<button class="icon-action success" type="button" data-action="conclude" data-id="${escapeHtml(m.id)}" title="Concluir">${icon('check', 15)}</button>`);
-      buttons.push(`<button class="icon-action danger" type="button" data-action="fail" data-id="${escapeHtml(m.id)}" title="Falhar">${icon('xCircle', 15)}</button>`);
-      buttons.push(`<button class="icon-action danger" type="button" data-action="cancel-mission" data-id="${escapeHtml(m.id)}" title="Cancelar">${icon('x', 15)}</button>`);
-    }
+  if (m.situacao === 'PLANEJADA') {
+    buttons.push(`<button class="icon-action" type="button" data-action="authorize" data-id="${escapeHtml(m.id)}" title="Autorizar">${icon('shield', 15)}</button>`);
+    buttons.push(`<button class="icon-action" type="button" data-action="designate" data-id="${escapeHtml(m.id)}" title="Designar agente">${icon('users', 15)}</button>`);
+  }
+  if (m.situacao === 'PLANEJADA' || m.situacao === 'AUTORIZADA') {
+    buttons.push(`<button class="icon-action success" type="button" data-action="start-mission" data-id="${escapeHtml(m.id)}" title="Iniciar">${icon('play', 15)}</button>`);
+    buttons.push(`<button class="icon-action danger" type="button" data-action="cancel-mission" data-id="${escapeHtml(m.id)}" title="Cancelar">${icon('x', 15)}</button>`);
+  }
+  if (m.situacao === 'EM_EXECUCAO') {
+    buttons.push(`<button class="icon-action" type="button" data-action="intervene" data-id="${escapeHtml(m.id)}" title="Intervir">${icon('zap', 15)}</button>`);
+    buttons.push(`<button class="icon-action" type="button" data-action="occurrence" data-id="${escapeHtml(m.id)}" title="Ocorrência">${icon('file', 15)}</button>`);
+    buttons.push(`<button class="icon-action success" type="button" data-action="conclude" data-id="${escapeHtml(m.id)}" title="Concluir">${icon('check', 15)}</button>`);
+    buttons.push(`<button class="icon-action danger" type="button" data-action="fail" data-id="${escapeHtml(m.id)}" title="Falhar">${icon('xCircle', 15)}</button>`);
+    buttons.push(`<button class="icon-action danger" type="button" data-action="cancel-mission" data-id="${escapeHtml(m.id)}" title="Cancelar">${icon('x', 15)}</button>`);
   }
   if (m.situacao === 'CONCLUIDA' || m.situacao === 'FALHOU') {
     buttons.push(`<button class="icon-action" type="button" data-action="mission-closure" data-id="${escapeHtml(m.id)}" title="Encerramento">${icon('file', 15)}</button>`);
@@ -909,12 +968,11 @@ function occurrencesListHtml() {
       ${list.map((o) => `
         <div class="card">
           <div class="card-body">
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
               <div>
-                <div class="cell-title">${escapeHtml(typeLabel(o.tipo))}</div>
-                <div class="cell-sub">${formatDate(o.registradaEm)} · ${escapeHtml(o.registradaPor || 'sistema')}</div>
+                ${badge(typeLabel(o.tipo), 'purple')}
+                <div class="cell-sub" style="margin-top:6px">${formatDate(o.registradaEm)} · ${escapeHtml(o.registradaPor || 'sistema')}</div>
               </div>
-              ${badge(o.tipo, 'purple')}
             </div>
             <p class="hint mt-16">${escapeHtml(o.descricao || 'Sem descrição')}</p>
             <pre class="code-block mt-16">${escapeHtml(formatJson(o.dados))}</pre>
@@ -1233,7 +1291,7 @@ async function openAnomalyHistory(anomaly) {
           <div class="timeline-item">
             <div class="timeline-dot"></div>
             <div class="timeline-content">
-              <div class="timeline-title">${escapeHtml(doc.tipoEvento)}</div>
+              <div class="timeline-title">${escapeHtml(eventoLabel(doc.tipoEvento))}</div>
               <div class="timeline-meta">${formatDate(doc.instante)} · ${escapeHtml(doc.ator || 'sistema')}</div>
               <pre class="code-block timeline-detail">${escapeHtml(formatJson(doc.detalhe))}</pre>
             </div>
@@ -1302,7 +1360,7 @@ async function openDesignate(mission) {
     body: `
       <div class="field">
         <label for="f-agenteId">Agente disponível</label>
-        <select id="f-agenteId" name="agenteId">${agents.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.codinome)} · ${escapeHtml(a.especialidade)}</option>`).join('')}</select>
+        <select id="f-agenteId" name="agenteId">${agents.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.codinome)} · ${escapeHtml(a.nome)} · ${escapeHtml(a.especialidade)}</option>`).join('')}</select>
       </div>`,
     onSubmit: async (fd) => {
       await api('POST', `/missoes/${mission.id}/agentes`, { agenteId: fd.get('agenteId') });
@@ -1354,7 +1412,7 @@ function openIntervene(mission) {
       <div class="form-grid">
         <div class="field span-2">
           <label for="f-agenteId">Agente responsável</label>
-          <select id="f-agenteId" name="agenteId">${agents.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.codinome)}</option>`).join('')}</select>
+          <select id="f-agenteId" name="agenteId">${agents.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.codinome)} · ${escapeHtml(a.nome)}</option>`).join('')}</select>
         </div>
         ${field('Ação executada', 'acao', 'text', '', { required: true, span: true })}
         ${textareaField('Justificativa', 'justificativa', '', { span: true, required: true })}
@@ -1477,6 +1535,7 @@ async function openMissionDetails(mission) {
         ${kvRow('Destino temporal', mission.destinoTemporal || '—')}
         ${kvRow('Criada em', formatDate(mission.createdAt))}
       </div>
+      ${mission.destinoTemporal ? '<div id="mission-destino" class="mt-16"></div>' : ''}
       <div class="mt-16">
         <div class="card-subtitle" style="margin-bottom:8px">Agentes</div>
         <div class="tag-list">${(mission.agentes || []).length ? mission.agentes.map((a) => badge(a.codinome, 'muted')).join('') : '<span class="hint">Nenhum agente designado.</span>'}</div>
@@ -1501,6 +1560,104 @@ async function openMissionDetails(mission) {
       ${closure ? `<div class="mt-24"><div class="card-subtitle" style="margin-bottom:8px">Encerramento</div><div class="kv">${kvRow('Resultado', closure.resultado)}${kvRow('Resumo', closure.resumo || '—')}${kvRow('Impacto observado', closure.impactoObservado || '—')}${kvRow('Situação final da anomalia', closure.situacaoFinalAnomalia || '—')}${kvRow('Encerrada em', formatDate(closure.encerradaEm))}</div></div>` : ''}
     `
   });
+  if (mission.destinoTemporal) renderMissionMap(mission.destinoTemporal);
+}
+
+/* ---------------- Destination map ---------------- */
+
+const GEO_CACHE_KEY = 'cc_geo_cache';
+const geoPending = new Map();
+
+function splitDestino(destino) {
+  const raw = String(destino || '').trim();
+  if (!raw) return { data: '', local: '' };
+  const idx = raw.indexOf('/');
+  if (idx === -1) return { data: '', local: raw };
+  return { data: raw.slice(0, idx).trim(), local: raw.slice(idx + 1).trim() };
+}
+
+function loadGeoCache() {
+  try {
+    const cache = JSON.parse(localStorage.getItem(GEO_CACHE_KEY));
+    return cache && typeof cache === 'object' ? cache : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveGeoCache(cache) {
+  try {
+    localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // cache é otimização; se falhar, o mapa ainda funciona
+  }
+}
+
+async function geocodeLocation(local) {
+  const key = local.toLowerCase();
+  const cache = loadGeoCache();
+  if (key in cache) return cache[key];
+  if (geoPending.has(key)) return geoPending.get(key);
+
+  const promise = (async () => {
+    try {
+      const q = encodeURIComponent(local);
+      const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${q}&count=1&language=pt&format=json`, {
+        headers: { Accept: 'application/json' }
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const hit = data?.results?.[0];
+      const result = hit
+        ? {
+            lat: Number(hit.latitude),
+            lon: Number(hit.longitude),
+            label: [hit.name, hit.admin1, hit.country].filter(Boolean).join(', ')
+          }
+        : null;
+      const next = loadGeoCache();
+      next[key] = result;
+      saveGeoCache(next);
+      return result;
+    } catch {
+      return null;
+    } finally {
+      geoPending.delete(key);
+    }
+  })();
+
+  geoPending.set(key, promise);
+  return promise;
+}
+
+function osmEmbedUrl({ lat, lon }) {
+  const delta = 0.02;
+  const bbox = [lon - delta, lat - delta, lon + delta, lat + delta].join(',');
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lon}`;
+}
+
+function osmSearchUrl(local) {
+  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(local)}`;
+}
+
+async function renderMissionMap(destino) {
+  const el = document.getElementById('mission-destino');
+  if (!el) return;
+  const { local } = splitDestino(destino);
+  if (!local) {
+    el.innerHTML = '';
+    return;
+  }
+  el.innerHTML = `<div class="mission-map-note">Localizando “${escapeHtml(local)}”…</div>`;
+  const coords = await geocodeLocation(local);
+  if (!document.getElementById('mission-destino')) return;
+  if (!coords) {
+    el.innerHTML = `<div class="mission-map-note">Não foi possível localizar “${escapeHtml(local)}” no mapa. <a href="${osmSearchUrl(local)}" target="_blank" rel="noopener">Ver no OpenStreetMap</a>.</div>`;
+    return;
+  }
+  el.innerHTML = `
+    <iframe class="mission-map" title="Mapa de ${escapeHtml(coords.label || local)}" src="${osmEmbedUrl(coords)}" loading="lazy"></iframe>
+    <div class="mission-map-caption">${escapeHtml(coords.label || local)} · <a href="${osmSearchUrl(local)}" target="_blank" rel="noopener">OpenStreetMap</a></div>`;
 }
 
 async function openClosure(mission) {
