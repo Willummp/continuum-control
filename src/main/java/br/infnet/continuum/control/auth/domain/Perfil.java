@@ -4,5 +4,9 @@ public enum Perfil {
     OPERADOR,
     AGENTE,
     SUPERVISOR,
-    ADMINISTRADOR
+    ADMINISTRADOR;
+
+    public String authority() {
+        return "ROLE_" + name();
+    }
 }
